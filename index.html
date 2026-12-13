@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="kk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Қайша Керей — Учёт</title>
+<title>Қайша Керей — Есеп</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, Roboto, Arial, sans-serif; background: #0f172a; color: #f1f5f9; text-align: center; }
@@ -42,11 +42,11 @@
 <body>
 <div id="adminPage" class="hidden">
 <!-- ================= СТРАНИЦА АДМИНИСТРАТОРА ================= -->
-<h1>Қайша Керей — Сотрудники</h1>
+<h1>Қайша Керей — Қызметкерлер</h1>
 <div id="login">
-  <p>Введите PIN администратора</p>
+  <p>Әкімші PIN кодын енгізіңіз</p>
   <input type="password" id="pin" inputmode="numeric" placeholder="PIN"><br>
-  <button onclick="doLogin()">Войти</button>
+  <button onclick="doLogin()">Кіру</button>
   <div id="loginMsg" style="min-height:28px;margin:12px 16px;font-size:18px"></div>
 </div>
 <div id="panel" class="hidden">
@@ -54,17 +54,17 @@
     <h1 id="camTitle"></h1>
     <div class="cam"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div><div class="camMsg"></div></div>
     <div>
-      <button id="snapBtn" onclick="snapAdmin()">📸 Сфотографировать</button>
-      <label class="btn gray">📸 Сфотографировать (камера телефона)<input type="file" accept="image/*" capture="user" onchange="fileAdmin(this)"></label>
-      <button class="gray" onclick="closeCam()">Закрыть</button>
+      <button id="snapBtn" onclick="snapAdmin()">📸 Суретке түсіру</button>
+      <label class="btn gray">📸 Суретке түсіру (телефон камерасы)<input type="file" accept="image/*" capture="user" onchange="fileAdmin(this)"></label>
+      <button class="gray" onclick="closeCam()">Жабу</button>
     </div>
     <div id="camStatus" style="min-height:28px;margin:10px 16px;font-size:20px;font-weight:600"></div>
   </div>
-  <div id="status">Загрузка…</div>
+  <div id="status">Жүктелуде…</div>
   <div class="list" id="list"></div>
   <div style="margin:18px 0 6px">
-    <input type="text" id="newName" placeholder="Имя и фамилия нового сотрудника"><br>
-    <button class="green" onclick="addEmp()">➕ Добавить сотрудника</button>
+    <input type="text" id="newName" placeholder="Жаңа қызметкердің аты-жөні"><br>
+    <button class="green" onclick="addEmp()">➕ Қызметкер қосу</button>
   </div>
 </div>
 </div>
@@ -74,10 +74,10 @@
 <div id="clock">--:--</div>
 <div id="date"></div>
 <div class="cam" id="camWrap"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div><div class="camMsg"></div></div>
-<div id="status">Загрузка…</div>
+<div id="status">Жүктелуде…</div>
 <div>
-  <button id="btnIn" class="green big hidden" onclick="choose('in')">🟢 Приход</button>
-  <button id="btnOut" class="red big hidden" onclick="choose('out')">🔴 Уход</button>
+  <button id="btnIn" class="green big hidden" onclick="choose('in')">🟢 Келдім</button>
+  <button id="btnOut" class="red big hidden" onclick="choose('out')">🔴 Кеттім</button>
   <input type="file" id="kFile" accept="image/*" capture="user" onchange="fileKiosk(this)">
 </div>
 <div id="result">
@@ -85,19 +85,19 @@
   <div class="mid" id="rMid"></div>
   <div id="reasonBox" class="hidden">
     <div class="mid" id="rAsk"></div>
-    <textarea id="reason" placeholder="Напишите причину"></textarea><br>
-    <button class="gray" onclick="sendReason()">Отправить</button>
-    <button class="gray" onclick="hideResult()">Пропустить</button>
+    <textarea id="reason" placeholder="Себебін жазыңыз"></textarea><br>
+    <button class="gray" onclick="sendReason()">Жіберу</button>
+    <button class="gray" onclick="hideResult()">Өткізіп жіберу</button>
   </div>
 </div>
 </div>
 
-<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v9</div>
+<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v10</div>
 <script>
 // Версия страницы и показ любых ошибок прямо на экране
-var APP_VERSION = 'v9';
+var APP_VERSION = 'v10';
 window.onerror = function (msg, src, line, col) {
-  var t = 'Ошибка: ' + msg + ' (строка ' + line + ':' + col + ')';
+  var t = 'Қате: ' + msg + ' (жол ' + line + ':' + col + ')';
   var el = document.getElementById('status') || document.getElementById('loginMsg');
   if (el) el.textContent = t;
   var v = document.getElementById('ver'); if (v) v.textContent = APP_VERSION + ' · ' + t;
@@ -142,25 +142,26 @@ loadScript('https://telegram.org/js/telegram-web-app.js', 15000).then(function (
   try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) {}
 }).catch(function () {});
 
+function fmtMin(m) { return m >= 60 ? Math.floor(m / 60) + ' сағ ' + (m % 60) + ' мин' : m + ' мин'; }
 function setStatus(t) { statusEl.textContent = t; var cs = document.getElementById('camStatus'); if (cs) cs.textContent = t; document.querySelectorAll('.camMsg').forEach(function (m) { m.textContent = t; }); }
-window.addEventListener('error', function (ev) { try { setStatus('⚠️ Ошибка: ' + ev.message); var lm = document.getElementById('loginMsg'); if (lm) lm.textContent = '⚠️ Ошибка: ' + ev.message; } catch (x) {} });
+window.addEventListener('error', function (ev) { try { setStatus('⚠️ Қате: ' + ev.message); var lm = document.getElementById('loginMsg'); if (lm) lm.textContent = '⚠️ Қате: ' + ev.message; } catch (x) {} });
 
 async function run(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
-  if (!API_URL) throw new Error('Откройте страницу по ссылке из бота (в ней есть ключ)');
+  if (!API_URL) throw new Error('Бетті боттағы сілтеме арқылы ашыңыз (онда кілт бар)');
   var resp = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) });
   var data = await resp.json();
-  if (!data.ok) throw new Error(data.error || 'Ошибка');
+  if (!data.ok) throw new Error(data.error || 'Қате');
   return data.result;
 }
 
 async function loadModels() {
   if (!window.faceapi) {
     for (var i = 0; i < CDNS.length && !window.faceapi; i++) {
-      setStatus('Загрузка распознавания… (' + (i + 1) + '/' + CDNS.length + ')');
+      setStatus('Тану модулі жүктелуде… (' + (i + 1) + '/' + CDNS.length + ')');
       try { await loadScript(CDNS[i] + 'dist/face-api.js', 40000); MODEL_URL = CDNS[i] + 'model/'; } catch (e) {}
     }
-    if (!window.faceapi) throw new Error('не удалось загрузить распознавание лиц. Проверьте интернет');
+    if (!window.faceapi) throw new Error('бет тану модулі жүктелмеді. Интернетті тексеріңіз');
   }
   await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
   await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
@@ -241,10 +242,10 @@ function fileToImage(input) {
 
   async function init() {
     try {
-      setStatus('Загрузка модели распознавания…');
+      setStatus('Тану моделі жүктелуде…');
       await loadModels();
       var n = await loadFaces();
-      if (!n) { setStatus('Нет сотрудников с фото. Добавьте их на странице администратора.'); }
+      if (!n) { setStatus('Фотосы бар қызметкер жоқ. Оларды әкімші бетінде қосыңыз.'); }
       var cam = await startCamera();
       document.getElementById('btnIn').classList.remove('hidden');
       document.getElementById('btnOut').classList.remove('hidden');
@@ -252,7 +253,7 @@ function fileToImage(input) {
       if (n) idle();
       setInterval(function () { loadFaces().catch(function () {}); }, 10 * 60 * 1000);
     } catch (e) {
-      setStatus('Ошибка загрузки: ' + e + '. Обновите страницу.');
+      setStatus('Жүктеу қатесі: ' + e + '. Бетті жаңартыңыз.');
     }
   }
 
@@ -266,9 +267,9 @@ function fileToImage(input) {
           if (m.label !== 'unknown') {
             if (m.label === lastName) sameCount++; else { lastName = m.label; sameCount = 1; }
             if (sameCount >= 2) { sameCount = 0; lastName = null; await doMark(m.label); }
-            else setStatus('Узнаю…');
-          } else { lastName = null; setStatus('Лицо не узнано. Подойдите ближе'); }
-        } else if (!paused) { setStatus((mode === 'in' ? 'Приход' : 'Уход') + ': посмотрите в камеру'); }
+            else setStatus('Танып жатырмын…');
+          } else { lastName = null; setStatus('Бет танылмады. Жақынырақ келіңіз'); }
+        } else if (!paused) { setStatus((mode === 'in' ? 'Келу' : 'Кету') + ': камераға қараңыз'); }
       } catch (e) { console.log(e); }
       busy = false;
     }
@@ -279,45 +280,45 @@ function fileToImage(input) {
     mode = null;
     document.getElementById('btnIn').classList.remove('dim');
     document.getElementById('btnOut').classList.remove('dim');
-    setStatus('Нажмите «Приход» или «Уход»');
+    setStatus('«Келдім» немесе «Кеттім» батырмасын басыңыз');
   }
 
   function choose(kind) {
-    if (!matcher) { setStatus('Нет сотрудников с фото. Добавьте их на странице администратора.'); return; }
+    if (!matcher) { setStatus('Фотосы бар қызметкер жоқ. Оларды әкімші бетінде қосыңыз.'); return; }
     mode = kind; lastName = null; sameCount = 0; paused = false;
     document.getElementById('btnIn').classList.toggle('dim', kind !== 'in');
     document.getElementById('btnOut').classList.toggle('dim', kind !== 'out');
     clearTimeout(modeTimer);
     modeTimer = setTimeout(function () { if (!paused) idle(); }, 20000);
-    if (stream) setStatus((kind === 'in' ? 'Приход' : 'Уход') + ': посмотрите в камеру');
-    else { setStatus('Сделайте селфи'); document.getElementById('kFile').click(); }
+    if (stream) setStatus((kind === 'in' ? 'Келу' : 'Кету') + ': камераға қараңыз');
+    else { setStatus('Селфи жасаңыз'); document.getElementById('kFile').click(); }
   }
 
   async function fileKiosk(input) {
     if (!matcher || !mode) return;
-    setStatus('Распознаю…');
+    setStatus('Танып жатырмын…');
     var c = await fileToImage(input);
     var desc = await describe(c);
     handleDesc(desc);
   }
 
   async function handleDesc(desc) {
-    if (!desc) { setStatus('Лицо не найдено. Попробуйте ещё раз, при хорошем свете'); return; }
+    if (!desc) { setStatus('Бет табылмады. Жарық жерде қайталап көріңіз'); return; }
     var m = matcher.findBestMatch(desc);
-    if (m.label === 'unknown') { setStatus('Лицо не узнано. Попробуйте ещё раз'); return; }
+    if (m.label === 'unknown') { setStatus('Бет танылмады. Қайталап көріңіз'); return; }
     await doMark(m.label);
   }
 
   async function doMark(name) {
     paused = true;
-    setStatus('Записываю…');
+    setStatus('Жазып жатырмын…');
     try {
       clearTimeout(modeTimer);
       var r = await run('mark', name, mode);
       current = r;
       showResult(r);
     } catch (e) {
-      setStatus('Ошибка: ' + e.message);
+      setStatus('Қате: ' + e.message);
       paused = false; idle();
     }
   }
@@ -331,28 +332,28 @@ function fileToImage(input) {
     var big = document.getElementById('rBig'), mid = document.getElementById('rMid');
     var wait = 4000;
     if (r.action === 'in') {
-      big.textContent = 'Здравствуйте, ' + r.name + '!';
-      mid.textContent = 'Приход: ' + r.time;
+      big.textContent = 'Сәлеметсіз бе, ' + r.name + '!';
+      mid.textContent = 'Келген уақыты: ' + r.time;
       box.className = 'ok';
       if (r.lateMin) {
         box.className = 'late';
-        mid.textContent = 'Приход: ' + r.time + ' · опоздание ' + r.lateMin + ' мин';
-        document.getElementById('rAsk').textContent = 'Почему вы опоздали?';
+        mid.textContent = 'Келген уақыты: ' + r.time + ' · кешігу: ' + fmtMin(r.lateMin);
+        document.getElementById('rAsk').textContent = 'Неге кешіктіңіз?';
         rb.classList.remove('hidden'); wait = 60000;
       }
     } else if (r.action === 'out') {
-      big.textContent = 'До свидания, ' + r.name + '!';
-      mid.textContent = 'Уход: ' + r.time + (r.noIn ? ' (приход сегодня не был отмечен)' : '');
+      big.textContent = 'Сау болыңыз, ' + r.name + '!';
+      mid.textContent = 'Кеткен уақыты: ' + r.time + (r.noIn ? ' (бүгін келгені белгіленбеген)' : '');
       box.className = 'ok';
       if (r.earlyMin) {
         box.className = 'late';
-        mid.textContent = 'Уход: ' + r.time + ' · раньше на ' + r.earlyMin + ' мин';
-        document.getElementById('rAsk').textContent = 'Почему уходите раньше?';
+        mid.textContent = 'Кеткен уақыты: ' + r.time + ' · ' + fmtMin(r.earlyMin) + ' ерте';
+        document.getElementById('rAsk').textContent = 'Неге ерте кетіп барасыз?';
         rb.classList.remove('hidden'); wait = 60000;
       }
     } else {
-      big.textContent = r.name + ', ' + (r.what || 'отметка') + ' уже отмечен';
-      mid.textContent = 'Время: ' + r.prev;
+      big.textContent = r.name + ', ' + (r.what || 'белгі') + ' бұрын белгіленген';
+      mid.textContent = 'Уақыты: ' + r.prev;
       box.className = 'info';
     }
     box.style.display = 'flex';
@@ -366,7 +367,7 @@ function fileToImage(input) {
     var kind = current.action === 'out' ? 'early' : 'late';
     try { await run('saveReason', current.row, kind, t); } catch (e) {}
     document.getElementById('reasonBox').classList.add('hidden');
-    document.getElementById('rMid').textContent = 'Спасибо, причина записана ✅';
+    document.getElementById('rMid').textContent = 'Рақмет, себебі жазылды ✅';
     clearTimeout(hideTimer);
     hideTimer = setTimeout(hideResult, 2500);
   }
@@ -393,20 +394,20 @@ function fileToImage(input) {
   var askedKey = null;
   function sure(key, text) {
     if (askedKey === key) { askedKey = null; return true; }
-    askedKey = key; setStatus(text + ' Нажмите кнопку ещё раз, чтобы подтвердить.');
+    askedKey = key; setStatus(text + ' Растау үшін батырманы тағы бір рет басыңыз.');
     return false;
   }
 
   async function doLogin() {
     PIN = document.getElementById('pin').value.replace(/\D/g, '');
-    if (!PIN) { loginMsg('Введите PIN (только цифры)'); return; }
-    loginMsg('Проверяю…');
+    if (!PIN) { loginMsg('PIN кодын енгізіңіз (тек сандар)'); return; }
+    loginMsg('Тексеріп жатырмын…');
     try {
       var list = await run('adminList', PIN);
       document.getElementById('login').classList.add('hidden');
       document.getElementById('panel').classList.remove('hidden');
       render(list);
-      setStatus('Загрузка модели распознавания…');
+      setStatus('Тану моделі жүктелуде…');
       await loadModels(); modelsReady = true;
       setStatus('');
     } catch (e) {
@@ -420,14 +421,14 @@ function fileToImage(input) {
 
   function render(list) {
     var el = document.getElementById('list');
-    if (!list.length) { el.innerHTML = '<p style="text-align:center">Сотрудников пока нет. Добавьте ниже.</p>'; return; }
+    if (!list.length) { el.innerHTML = '<p style="text-align:center">Әзірге қызметкер жоқ. Төменде қосыңыз.</p>'; return; }
     el.innerHTML = list.map(function (p, i) {
       return '<div class="emp"><b>' + esc(p.name) + '</b>' +
-        '<small>Фото лица: ' + p.photos + (p.photos ? ' ✅' : ' ❗ нужно сфотографировать') +
-        ' · Telegram: ' + (p.tg ? 'привязан' : 'нет') + '</small>' +
-        '<button onclick="openCam(' + i + ')">📸 Добавить фото</button>' +
-        (p.photos ? '<button class="gray" onclick="clearFaces(' + i + ')">Сбросить фото</button>' : '') +
-        '<button class="red" onclick="removeEmp(' + i + ')">Уволен — удалить</button></div>';
+        '<small>Бет фотосы: ' + p.photos + (p.photos ? ' ✅' : ' ❗ суретке түсіру керек') +
+        ' · Telegram: ' + (p.tg ? 'байланған' : 'жоқ') + '</small>' +
+        '<button onclick="openCam(' + i + ')">📸 Фото қосу</button>' +
+        (p.photos ? '<button class="gray" onclick="clearFaces(' + i + ')">Фотоны өшіру</button>' : '') +
+        '<button class="red" onclick="removeEmp(' + i + ')">Жұмыстан кетті — өшіру</button></div>';
     }).join('');
     window._list = list;
   }
@@ -445,13 +446,13 @@ function fileToImage(input) {
 
   async function removeEmp(i) {
     var p = window._list[i];
-    if (!sure('rm' + i, 'Удалить «' + p.name + '»? Записи в журнале останутся.')) return;
+    if (!sure('rm' + i, '«' + p.name + '» өшірілсін бе? Журналдағы жазбалар қалады.')) return;
     try { render(await run('adminRemoveEmployee', PIN, p.name)); } catch (e) { showErr(e); }
   }
 
   async function clearFaces(i) {
     var p = window._list[i];
-    if (!sure('cl' + i, 'Сбросить все фото «' + p.name + '»?')) return;
+    if (!sure('cl' + i, '«' + p.name + '» барлық фотосы өшірілсін бе?')) return;
     try { render(await run('adminClearFaces', PIN, p.name)); } catch (e) { showErr(e); }
   }
 
@@ -463,7 +464,7 @@ function fileToImage(input) {
     var cam = await startCamera();
     document.getElementById('snapBtn').classList.toggle('hidden', !cam);
     document.getElementById('camBox').scrollIntoView({ behavior: 'smooth' });
-    setStatus(cam ? 'Лицо прямо в кружке, хороший свет' : 'Нажмите «Сфотографировать (камера телефона)»');
+    setStatus(cam ? 'Бет дөңгелектің ішінде, тура, жарық жақсы болсын' : '«Суретке түсіру (телефон камерасы)» батырмасын басыңыз');
   }
 
   function closeCam() { stopCamera(); document.getElementById('camBox').classList.add('hidden'); shot.style.display = 'none'; }
@@ -478,15 +479,15 @@ function fileToImage(input) {
   async function fileAdmin(input) { var c = await fileToImage(input); await saveFace(c); }
 
   async function saveFace(canvas) {
-    if (!modelsReady) { setStatus('Модель ещё загружается, подождите несколько секунд'); return; }
-    setStatus('Обрабатываю фото…');
+    if (!modelsReady) { setStatus('Модель әлі жүктелуде, бірнеше секунд күтіңіз'); return; }
+    setStatus('Фото өңделуде…');
     var desc = await describe(canvas);
-    if (!desc) { setStatus('⚠️ Лицо не найдено на фото. Попробуйте ещё раз: лицо прямо, хороший свет.'); return; }
+    if (!desc) { setStatus('⚠️ Фотода бет табылмады. Қайталаңыз: бет тура, жарық жақсы болсын.'); return; }
     try {
       var list = await run('adminAddFace', PIN, selected, Array.from(desc));
       render(list);
       var p = list.find(function (x) { return x.name === selected; });
-      setStatus('Сохранено ✅ Фото у «' + selected + '»: ' + p.photos + '. Лучше сделать 2–3 фото.');
+      setStatus('Сақталды ✅ «' + selected + '» фотосы: ' + p.photos + '. 2–3 фото жасаған дұрыс.');
     } catch (e) { showErr(e); }
   }
   window.doLogin = doLogin; window.addEmp = addEmp; window.removeEmp = removeEmp; window.clearFaces = clearFaces;
