@@ -10,7 +10,7 @@
   h1 { font-size: 20px; margin: 14px 0 4px; }
   #clock { font-size: 44px; font-weight: 700; letter-spacing: 1px; }
   #date { color: #94a3b8; margin-bottom: 10px; }
-  .cam { position: relative; width: 92vw; max-width: 480px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 3/4; }
+  .cam { position: relative; width: min(92vw, 36vh); max-width: 480px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 3/4; }
   video, #shot { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
   #shot { display: none; transform: none; }
   .ring { position: absolute; inset: 12% 15%; border: 4px dashed rgba(255,255,255,.35); border-radius: 50%; pointer-events: none; }
@@ -33,6 +33,9 @@
   .emp b { font-size: 18px; }
   .emp small { color: #94a3b8; display: block; margin: 4px 0 6px; }
   .emp button { padding: 10px 12px; font-size: 15px; margin: 4px 4px 0 0; }
+  .camMsg { position: absolute; left: 0; right: 0; top: 0; padding: 10px 12px; background: rgba(15,23,42,.85); font-size: 18px; font-weight: 600; z-index: 2; }
+  .camMsg:empty { display: none; }
+  body { padding-bottom: 140px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -49,7 +52,7 @@
 <div id="panel" class="hidden">
   <div id="camBox" class="hidden">
     <h1 id="camTitle"></h1>
-    <div class="cam"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div></div>
+    <div class="cam"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div><div class="camMsg"></div></div>
     <div>
       <button id="snapBtn" onclick="snapAdmin()">📸 Сфотографировать</button>
       <label class="btn gray">📸 Сфотографировать (камера телефона)<input type="file" accept="image/*" capture="user" onchange="fileAdmin(this)"></label>
@@ -70,7 +73,7 @@
 <h1>Қайша Керей</h1>
 <div id="clock">--:--</div>
 <div id="date"></div>
-<div class="cam" id="camWrap"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div></div>
+<div class="cam" id="camWrap"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div><div class="camMsg"></div></div>
 <div id="status">Загрузка…</div>
 <div>
   <button id="btnIn" class="green big hidden" onclick="choose('in')">🟢 Приход</button>
@@ -89,10 +92,10 @@
 </div>
 </div>
 
-<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v8</div>
+<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v9</div>
 <script>
 // Версия страницы и показ любых ошибок прямо на экране
-var APP_VERSION = 'v8';
+var APP_VERSION = 'v9';
 window.onerror = function (msg, src, line, col) {
   var t = 'Ошибка: ' + msg + ' (строка ' + line + ':' + col + ')';
   var el = document.getElementById('status') || document.getElementById('loginMsg');
@@ -139,7 +142,7 @@ loadScript('https://telegram.org/js/telegram-web-app.js', 15000).then(function (
   try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) {}
 }).catch(function () {});
 
-function setStatus(t) { statusEl.textContent = t; var cs = document.getElementById('camStatus'); if (cs) cs.textContent = t; }
+function setStatus(t) { statusEl.textContent = t; var cs = document.getElementById('camStatus'); if (cs) cs.textContent = t; document.querySelectorAll('.camMsg').forEach(function (m) { m.textContent = t; }); }
 window.addEventListener('error', function (ev) { try { setStatus('⚠️ Ошибка: ' + ev.message); var lm = document.getElementById('loginMsg'); if (lm) lm.textContent = '⚠️ Ошибка: ' + ev.message; } catch (x) {} });
 
 async function run(fn) {
