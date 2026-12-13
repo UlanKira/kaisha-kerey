@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Қайша Керей — Учёт</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Roboto, Arial, sans-serif; background: #0f172a; color: #f1f5f9; text-align: center; }
+  h1 { font-size: 20px; margin: 14px 0 4px; }
+  #clock { font-size: 44px; font-weight: 700; letter-spacing: 1px; }
+  #date { color: #94a3b8; margin-bottom: 10px; }
+  .cam { position: relative; width: 92vw; max-width: 480px; margin: 0 auto; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 3/4; }
+  video, #shot { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  #shot { display: none; transform: none; }
+  .ring { position: absolute; inset: 12% 15%; border: 4px dashed rgba(255,255,255,.35); border-radius: 50%; pointer-events: none; }
+  #status { min-height: 28px; margin: 12px 16px; font-size: 18px; }
+  button, .btn { display: inline-block; border: 0; border-radius: 14px; padding: 16px 22px; font-size: 19px; font-weight: 600; margin: 6px; cursor: pointer; background: #2563eb; color: #fff; }
+  .btn.gray, button.gray { background: #334155; }
+  button.red { background: #dc2626; }
+  button.green { background: #16a34a; }
+  button.big { font-size: 26px; padding: 22px 26px; min-width: 40vw; }
+  button.dim { opacity: .35; }
+  input[type=file] { display: none; }
+  #result { position: fixed; inset: 0; display: none; flex-direction: column; justify-content: center; align-items: center; padding: 24px; z-index: 10; }
+  #result.ok { background: #15803d; } #result.late { background: #b91c1c; } #result.info { background: #1e3a8a; }
+  #result .big { font-size: 34px; font-weight: 700; margin: 8px 0; }
+  #result .mid { font-size: 22px; margin: 6px 0; }
+  textarea, input[type=text], input[type=password] { width: 92vw; max-width: 480px; font-size: 18px; padding: 12px; border-radius: 12px; border: 0; margin: 8px 0; color: #0f172a; }
+  textarea { height: 110px; }
+  .list { max-width: 520px; margin: 0 auto; text-align: left; }
+  .emp { background: #1e293b; border-radius: 14px; padding: 12px 14px; margin: 8px 12px; }
+  .emp b { font-size: 18px; }
+  .emp small { color: #94a3b8; display: block; margin: 4px 0 6px; }
+  .emp button { padding: 10px 12px; font-size: 15px; margin: 4px 4px 0 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="adminPage" class="hidden">
+<!-- ================= СТРАНИЦА АДМИНИСТРАТОРА ================= -->
+<h1>Қайша Керей — Сотрудники</h1>
+<div id="login">
+  <p>Введите PIN администратора</p>
+  <input type="password" id="pin" inputmode="numeric" placeholder="PIN"><br>
+  <button onclick="doLogin()">Войти</button>
+  <div id="loginMsg" style="min-height:28px;margin:12px 16px;font-size:18px"></div>
+</div>
+<div id="panel" class="hidden">
+  <div id="status">Загрузка…</div>
+  <div class="list" id="list"></div>
+  <div style="margin:18px 0 6px">
+    <input type="text" id="newName" placeholder="Имя и фамилия нового сотрудника"><br>
+    <button class="green" onclick="addEmp()">➕ Добавить сотрудника</button>
+  </div>
+  <div id="camBox" class="hidden">
+    <h1 id="camTitle"></h1>
+    <div class="cam"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div></div>
+    <div>
+      <button id="snapBtn" onclick="snapAdmin()">📸 Сфотографировать</button>
+      <label class="btn gray">📸 Сфотографировать (камера телефона)<input type="file" accept="image/*" capture="user" onchange="fileAdmin(this)"></label>
+      <button class="gray" onclick="closeCam()">Закрыть</button>
+    </div>
+  </div>
+</div>
+</div>
+<div id="kioskPage" class="hidden">
+<!-- ================= ТЕРМИНАЛ ================= -->
+<h1>Қайша Керей</h1>
+<div id="clock">--:--</div>
+<div id="date"></div>
+<div class="cam" id="camWrap"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div></div>
+<div id="status">Загрузка…</div>
+<div>
+  <button id="btnIn" class="green big hidden" onclick="choose('in')">🟢 Приход</button>
+  <button id="btnOut" class="red big hidden" onclick="choose('out')">🔴 Уход</button>
+  <input type="file" id="kFile" accept="image/*" capture="user" onchange="fileKiosk(this)">
+</div>
+<div id="result">
+  <div class="big" id="rBig"></div>
+  <div class="mid" id="rMid"></div>
+  <div id="reasonBox" class="hidden">
+    <div class="mid" id="rAsk"></div>
+    <textarea id="reason" placeholder="Напишите причину"></textarea><br>
+    <button class="gray" onclick="sendReason()">Отправить</button>
+    <button class="gray" onclick="hideResult()">Пропустить</button>
+  </div>
+</div>
+</div>
+
+<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v7</div>
+<script>
+// Версия страницы и показ любых ошибок прямо на экране
+var APP_VERSION = 'v7';
+window.onerror = function (msg, src, line, col) {
+  var t = 'Ошибка: ' + msg + ' (строка ' + line + ':' + col + ')';
+  var el = document.getElementById('status') || document.getElementById('loginMsg');
+  if (el) el.textContent = t;
+  var v = document.getElementById('ver'); if (v) v.textContent = APP_VERSION + ' · ' + t;
+};
+setInterval(function () {
+  var c = document.getElementById('clock'); if (!c) return;
+  var d = new Date(); c.textContent = (d.getHours() < 10 ? '0' : '') + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+}, 1000);
+</script>
+<script>
+var CDNS = ['https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/',
+            'https://unpkg.com/@vladmandic/face-api@1.7.15/',
+            'https://fastly.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/'];
+var MODEL_URL = CDNS[0] + 'model/';
+var MATCH_THRESHOLD = 0.5;   // чем меньше, тем строже распознавание
+var QS = new URLSearchParams(location.search);
+var IS_ADMIN = QS.get('admin') === '1';
+(function () {
+  var k = QS.get('k');
+  if (k) localStorage.setItem('apiKey', k);
+  var keep = document.getElementById(IS_ADMIN ? 'adminPage' : 'kioskPage');
+  var drop = document.getElementById(IS_ADMIN ? 'kioskPage' : 'adminPage');
+  drop.parentNode.removeChild(drop);
+  keep.classList.remove('hidden');
+})();
+var API_URL = localStorage.getItem('apiKey') ? 'https://script.google.com/macros/s/' + localStorage.getItem('apiKey') + '/exec' : '';
+var video = document.getElementById('video');
+var shot = document.getElementById('shot');
+var statusEl = document.getElementById('status');
+var stream = null, matcher = null, busy = false, paused = false, mode = null, modeTimer = null;
+
+function loadScript(src, ms) {
+  return new Promise(function (ok, fail) {
+    var el = document.createElement('script'); el.src = src; el.async = true;
+    var t = setTimeout(function () { fail(new Error('timeout')); }, ms || 30000);
+    el.onload = function () { clearTimeout(t); ok(); };
+    el.onerror = function () { clearTimeout(t); fail(new Error('load error')); };
+    document.head.appendChild(el);
+  });
+}
+loadScript('https://telegram.org/js/telegram-web-app.js', 15000).then(function () {
+  try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) {}
+}).catch(function () {});
+
+function setStatus(t) { statusEl.textContent = t; }
+window.addEventListener('error', function (ev) { try { setStatus('⚠️ Ошибка: ' + ev.message); var lm = document.getElementById('loginMsg'); if (lm) lm.textContent = '⚠️ Ошибка: ' + ev.message; } catch (x) {} });
+
+async function run(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  if (!API_URL) throw new Error('Откройте страницу по ссылке из бота (в ней есть ключ)');
+  var resp = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) });
+  var data = await resp.json();
+  if (!data.ok) throw new Error(data.error || 'Ошибка');
+  return data.result;
+}
+
+async function loadModels() {
+  if (!window.faceapi) {
+    for (var i = 0; i < CDNS.length && !window.faceapi; i++) {
+      setStatus('Загрузка распознавания… (' + (i + 1) + '/' + CDNS.length + ')');
+      try { await loadScript(CDNS[i] + 'dist/face-api.js', 40000); MODEL_URL = CDNS[i] + 'model/'; } catch (e) {}
+    }
+    if (!window.faceapi) throw new Error('не удалось загрузить распознавание лиц. Проверьте интернет');
+  }
+  await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+}
+
+async function startCamera() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no camera api');
+    stream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false }),
+      new Promise(function (_, fail) { setTimeout(function () { fail(new Error('camera timeout')); }, 8000); })
+    ]);
+    video.srcObject = stream;
+    await video.play();
+    video.style.display = 'block'; shot.style.display = 'none';
+    return true;
+  } catch (e) {
+    console.log('camera not available', e);
+    video.style.display = 'none';
+    return false;
+  }
+}
+function stopCamera() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+
+var detOpts = function () { return new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }); };
+
+async function describe(input) {
+  var d = await faceapi.detectSingleFace(input, detOpts()).withFaceLandmarks().withFaceDescriptor();
+  return d ? d.descriptor : null;
+}
+
+function fileToImage(input) {
+  return new Promise(function (ok, fail) {
+    var f = input.files && input.files[0];
+    if (!f) return fail('no file');
+    var img = new Image();
+    img.onload = function () {
+      var max = 900, s = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      shot.src = c.toDataURL('image/jpeg', 0.9);
+      shot.style.display = 'block'; video.style.display = 'none';
+      input.value = '';
+      ok(c);
+    };
+    img.onerror = fail;
+    img.src = URL.createObjectURL(f);
+  });
+}
+
+/* ================= ТЕРМИНАЛ ================= */
+(function () {
+  if (IS_ADMIN) return;
+  var lastName = null, sameCount = 0, current = null;
+
+  function tick() {
+    var d = new Date();
+    document.getElementById('clock').textContent = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('date').textContent = d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  setInterval(tick, 1000); tick();
+
+  async function loadFaces() {
+    var list = await run('getFaces');
+    var labeled = list.map(function (p) {
+      return new faceapi.LabeledFaceDescriptors(p.name, p.d.map(function (x) { return new Float32Array(x); }));
+    });
+    matcher = labeled.length ? new faceapi.FaceMatcher(labeled, MATCH_THRESHOLD) : null;
+    return labeled.length;
+  }
+
+  async function init() {
+    try {
+      setStatus('Загрузка модели распознавания…');
+      await loadModels();
+      var n = await loadFaces();
+      if (!n) { setStatus('Нет сотрудников с фото. Добавьте их на странице администратора.'); }
+      var cam = await startCamera();
+      document.getElementById('btnIn').classList.remove('hidden');
+      document.getElementById('btnOut').classList.remove('hidden');
+      if (cam) loop(); else document.getElementById('camWrap').classList.add('hidden');
+      if (n) idle();
+      setInterval(function () { loadFaces().catch(function () {}); }, 10 * 60 * 1000);
+    } catch (e) {
+      setStatus('Ошибка загрузки: ' + e + '. Обновите страницу.');
+    }
+  }
+
+  async function loop() {
+    if (mode && !paused && !busy && matcher && video.readyState >= 2) {
+      busy = true;
+      try {
+        var desc = await describe(video);
+        if (desc) {
+          var m = matcher.findBestMatch(desc);
+          if (m.label !== 'unknown') {
+            if (m.label === lastName) sameCount++; else { lastName = m.label; sameCount = 1; }
+            if (sameCount >= 2) { sameCount = 0; lastName = null; await doMark(m.label); }
+            else setStatus('Узнаю…');
+          } else { lastName = null; setStatus('Лицо не узнано. Подойдите ближе'); }
+        } else if (!paused) { setStatus((mode === 'in' ? 'Приход' : 'Уход') + ': посмотрите в камеру'); }
+      } catch (e) { console.log(e); }
+      busy = false;
+    }
+    setTimeout(loop, 600);
+  }
+
+  function idle() {
+    mode = null;
+    document.getElementById('btnIn').classList.remove('dim');
+    document.getElementById('btnOut').classList.remove('dim');
+    setStatus('Нажмите «Приход» или «Уход»');
+  }
+
+  function choose(kind) {
+    if (!matcher) { setStatus('Нет сотрудников с фото. Добавьте их на странице администратора.'); return; }
+    mode = kind; lastName = null; sameCount = 0; paused = false;
+    document.getElementById('btnIn').classList.toggle('dim', kind !== 'in');
+    document.getElementById('btnOut').classList.toggle('dim', kind !== 'out');
+    clearTimeout(modeTimer);
+    modeTimer = setTimeout(function () { if (!paused) idle(); }, 20000);
+    if (stream) setStatus((kind === 'in' ? 'Приход' : 'Уход') + ': посмотрите в камеру');
+    else { setStatus('Сделайте селфи'); document.getElementById('kFile').click(); }
+  }
+
+  async function fileKiosk(input) {
+    if (!matcher || !mode) return;
+    setStatus('Распознаю…');
+    var c = await fileToImage(input);
+    var desc = await describe(c);
+    handleDesc(desc);
+  }
+
+  async function handleDesc(desc) {
+    if (!desc) { setStatus('Лицо не найдено. Попробуйте ещё раз, при хорошем свете'); return; }
+    var m = matcher.findBestMatch(desc);
+    if (m.label === 'unknown') { setStatus('Лицо не узнано. Попробуйте ещё раз'); return; }
+    await doMark(m.label);
+  }
+
+  async function doMark(name) {
+    paused = true;
+    setStatus('Записываю…');
+    try {
+      clearTimeout(modeTimer);
+      var r = await run('mark', name, mode);
+      current = r;
+      showResult(r);
+    } catch (e) {
+      setStatus('Ошибка: ' + e.message);
+      paused = false; idle();
+    }
+  }
+
+  var hideTimer = null;
+  function showResult(r) {
+    var box = document.getElementById('result');
+    var rb = document.getElementById('reasonBox');
+    rb.classList.add('hidden');
+    document.getElementById('reason').value = '';
+    var big = document.getElementById('rBig'), mid = document.getElementById('rMid');
+    var wait = 4000;
+    if (r.action === 'in') {
+      big.textContent = 'Здравствуйте, ' + r.name + '!';
+      mid.textContent = 'Приход: ' + r.time;
+      box.className = 'ok';
+      if (r.lateMin) {
+        box.className = 'late';
+        mid.textContent = 'Приход: ' + r.time + ' · опоздание ' + r.lateMin + ' мин';
+        document.getElementById('rAsk').textContent = 'Почему вы опоздали?';
+        rb.classList.remove('hidden'); wait = 60000;
+      }
+    } else if (r.action === 'out') {
+      big.textContent = 'До свидания, ' + r.name + '!';
+      mid.textContent = 'Уход: ' + r.time + (r.noIn ? ' (приход сегодня не был отмечен)' : '');
+      box.className = 'ok';
+      if (r.earlyMin) {
+        box.className = 'late';
+        mid.textContent = 'Уход: ' + r.time + ' · раньше на ' + r.earlyMin + ' мин';
+        document.getElementById('rAsk').textContent = 'Почему уходите раньше?';
+        rb.classList.remove('hidden'); wait = 60000;
+      }
+    } else {
+      big.textContent = r.name + ', ' + (r.what || 'отметка') + ' уже отмечен';
+      mid.textContent = 'Время: ' + r.prev;
+      box.className = 'info';
+    }
+    box.style.display = 'flex';
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideResult, wait);
+  }
+
+  async function sendReason() {
+    var t = document.getElementById('reason').value.trim();
+    if (!t) return;
+    var kind = current.action === 'out' ? 'early' : 'late';
+    try { await run('saveReason', current.row, kind, t); } catch (e) {}
+    document.getElementById('reasonBox').classList.add('hidden');
+    document.getElementById('rMid').textContent = 'Спасибо, причина записана ✅';
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideResult, 2500);
+  }
+
+  function hideResult() {
+    document.getElementById('result').style.display = 'none';
+    shot.style.display = 'none';
+    if (stream) video.style.display = 'block';
+    idle();
+    setTimeout(function () { paused = false; }, 1500);
+  }
+
+  window.choose = choose; window.fileKiosk = fileKiosk; window.sendReason = sendReason; window.hideResult = hideResult;
+  init();
+})();
+
+/* ================= АДМИНИСТРАТОР ================= */
+(function () {
+  if (!IS_ADMIN) return;
+  var PIN = '', selected = null, modelsReady = false;
+
+  function loginMsg(t) { document.getElementById('loginMsg').textContent = t; }
+  function showErr(e) { setStatus('⚠️ ' + String((e && e.message) || e).replace(/^Error:\s*/, '')); }
+  var askedKey = null;
+  function sure(key, text) {
+    if (askedKey === key) { askedKey = null; return true; }
+    askedKey = key; setStatus(text + ' Нажмите кнопку ещё раз, чтобы подтвердить.');
+    return false;
+  }
+
+  async function doLogin() {
+    PIN = document.getElementById('pin').value.replace(/\D/g, '');
+    if (!PIN) { loginMsg('Введите PIN (только цифры)'); return; }
+    loginMsg('Проверяю…');
+    try {
+      var list = await run('adminList', PIN);
+      document.getElementById('login').classList.add('hidden');
+      document.getElementById('panel').classList.remove('hidden');
+      render(list);
+      setStatus('Загрузка модели распознавания…');
+      await loadModels(); modelsReady = true;
+      setStatus('');
+    } catch (e) {
+      var m = String((e && e.message) || e).replace(/^Error:\s*/, '');
+      loginMsg(document.getElementById('panel').classList.contains('hidden') ? '⚠️ ' + m : '');
+      if (!document.getElementById('panel').classList.contains('hidden')) showErr(e);
+    }
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+  function render(list) {
+    var el = document.getElementById('list');
+    if (!list.length) { el.innerHTML = '<p style="text-align:center">Сотрудников пока нет. Добавьте ниже.</p>'; return; }
+    el.innerHTML = list.map(function (p, i) {
+      return '<div class="emp"><b>' + esc(p.name) + '</b>' +
+        '<small>Фото лица: ' + p.photos + (p.photos ? ' ✅' : ' ❗ нужно сфотографировать') +
+        ' · Telegram: ' + (p.tg ? 'привязан' : 'нет') + '</small>' +
+        '<button onclick="openCam(' + i + ')">📸 Добавить фото</button>' +
+        (p.photos ? '<button class="gray" onclick="clearFaces(' + i + ')">Сбросить фото</button>' : '') +
+        '<button class="red" onclick="removeEmp(' + i + ')">Уволен — удалить</button></div>';
+    }).join('');
+    window._list = list;
+  }
+
+  async function addEmp() {
+    var n = document.getElementById('newName').value.trim();
+    if (!n) return;
+    try {
+      var list = await run('adminAddEmployee', PIN, n);
+      document.getElementById('newName').value = '';
+      render(list);
+      openCam(list.findIndex(function (p) { return p.name === n.replace(/\s+/g, ' '); }));
+    } catch (e) { showErr(e); }
+  }
+
+  async function removeEmp(i) {
+    var p = window._list[i];
+    if (!sure('rm' + i, 'Удалить «' + p.name + '»? Записи в журнале останутся.')) return;
+    try { render(await run('adminRemoveEmployee', PIN, p.name)); } catch (e) { showErr(e); }
+  }
+
+  async function clearFaces(i) {
+    var p = window._list[i];
+    if (!sure('cl' + i, 'Сбросить все фото «' + p.name + '»?')) return;
+    try { render(await run('adminClearFaces', PIN, p.name)); } catch (e) { showErr(e); }
+  }
+
+  async function openCam(i) {
+    if (i < 0) return;
+    selected = window._list[i].name;
+    document.getElementById('camTitle').textContent = 'Фото: ' + selected;
+    document.getElementById('camBox').classList.remove('hidden');
+    var cam = await startCamera();
+    document.getElementById('snapBtn').classList.toggle('hidden', !cam);
+    document.getElementById('camBox').scrollIntoView({ behavior: 'smooth' });
+    setStatus(cam ? 'Лицо прямо в кружке, хороший свет' : 'Нажмите «Сфотографировать (камера телефона)»');
+  }
+
+  function closeCam() { stopCamera(); document.getElementById('camBox').classList.add('hidden'); shot.style.display = 'none'; }
+
+  async function snapAdmin() {
+    var c = document.createElement('canvas');
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0);
+    await saveFace(c);
+  }
+
+  async function fileAdmin(input) { var c = await fileToImage(input); await saveFace(c); }
+
+  async function saveFace(canvas) {
+    if (!modelsReady) { setStatus('Модель ещё загружается, подождите несколько секунд'); return; }
+    setStatus('Обрабатываю фото…');
+    var desc = await describe(canvas);
+    if (!desc) { setStatus('⚠️ Лицо не найдено на фото. Попробуйте ещё раз: лицо прямо, хороший свет.'); return; }
+    try {
+      var list = await run('adminAddFace', PIN, selected, Array.from(desc));
+      render(list);
+      var p = list.find(function (x) { return x.name === selected; });
+      setStatus('Сохранено ✅ Фото у «' + selected + '»: ' + p.photos + '. Лучше сделать 2–3 фото.');
+    } catch (e) { showErr(e); }
+  }
+  window.doLogin = doLogin; window.addEmp = addEmp; window.removeEmp = removeEmp; window.clearFaces = clearFaces;
+  window.openCam = openCam; window.closeCam = closeCam; window.snapAdmin = snapAdmin; window.fileAdmin = fileAdmin;
+})();
+</script>
+</body>
+</html>
