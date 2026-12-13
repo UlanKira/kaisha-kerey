@@ -47,12 +47,6 @@
   <div id="loginMsg" style="min-height:28px;margin:12px 16px;font-size:18px"></div>
 </div>
 <div id="panel" class="hidden">
-  <div id="status">Загрузка…</div>
-  <div class="list" id="list"></div>
-  <div style="margin:18px 0 6px">
-    <input type="text" id="newName" placeholder="Имя и фамилия нового сотрудника"><br>
-    <button class="green" onclick="addEmp()">➕ Добавить сотрудника</button>
-  </div>
   <div id="camBox" class="hidden">
     <h1 id="camTitle"></h1>
     <div class="cam"><video id="video" autoplay playsinline muted></video><img id="shot"><div class="ring"></div></div>
@@ -61,6 +55,13 @@
       <label class="btn gray">📸 Сфотографировать (камера телефона)<input type="file" accept="image/*" capture="user" onchange="fileAdmin(this)"></label>
       <button class="gray" onclick="closeCam()">Закрыть</button>
     </div>
+    <div id="camStatus" style="min-height:28px;margin:10px 16px;font-size:20px;font-weight:600"></div>
+  </div>
+  <div id="status">Загрузка…</div>
+  <div class="list" id="list"></div>
+  <div style="margin:18px 0 6px">
+    <input type="text" id="newName" placeholder="Имя и фамилия нового сотрудника"><br>
+    <button class="green" onclick="addEmp()">➕ Добавить сотрудника</button>
   </div>
 </div>
 </div>
@@ -88,10 +89,10 @@
 </div>
 </div>
 
-<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v7</div>
+<div id="ver" style="color:#64748b;font-size:12px;margin:16px">v8</div>
 <script>
 // Версия страницы и показ любых ошибок прямо на экране
-var APP_VERSION = 'v7';
+var APP_VERSION = 'v8';
 window.onerror = function (msg, src, line, col) {
   var t = 'Ошибка: ' + msg + ' (строка ' + line + ':' + col + ')';
   var el = document.getElementById('status') || document.getElementById('loginMsg');
@@ -138,7 +139,7 @@ loadScript('https://telegram.org/js/telegram-web-app.js', 15000).then(function (
   try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) {}
 }).catch(function () {});
 
-function setStatus(t) { statusEl.textContent = t; }
+function setStatus(t) { statusEl.textContent = t; var cs = document.getElementById('camStatus'); if (cs) cs.textContent = t; }
 window.addEventListener('error', function (ev) { try { setStatus('⚠️ Ошибка: ' + ev.message); var lm = document.getElementById('loginMsg'); if (lm) lm.textContent = '⚠️ Ошибка: ' + ev.message; } catch (x) {} });
 
 async function run(fn) {
@@ -184,9 +185,14 @@ function stopCamera() { if (stream) { stream.getTracks().forEach(function (t) { 
 
 var detOpts = function () { return new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }); };
 
-async function describe(input) {
-  var d = await faceapi.detectSingleFace(input, detOpts()).withFaceLandmarks().withFaceDescriptor();
-  return d ? d.descriptor : null;
+async function describe(input, quick) {
+  var tries = quick ? [[416, 0.4]] : [[416, 0.4], [608, 0.3], [320, 0.3]];
+  for (var i = 0; i < tries.length; i++) {
+    var o = new faceapi.TinyFaceDetectorOptions({ inputSize: tries[i][0], scoreThreshold: tries[i][1] });
+    var d = await faceapi.detectSingleFace(input, o).withFaceLandmarks().withFaceDescriptor();
+    if (d) return d.descriptor;
+  }
+  return null;
 }
 
 function fileToImage(input) {
@@ -251,7 +257,7 @@ function fileToImage(input) {
     if (mode && !paused && !busy && matcher && video.readyState >= 2) {
       busy = true;
       try {
-        var desc = await describe(video);
+        var desc = await describe(video, true);
         if (desc) {
           var m = matcher.findBestMatch(desc);
           if (m.label !== 'unknown') {
