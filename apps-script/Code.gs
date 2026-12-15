@@ -729,8 +729,7 @@ function monthLog_(y, m) {
     if (!name || date.slice(-suffix.length) !== suffix) continue;
     var d = Number(date.split('.')[0]);
     if (!d) continue;
-    var late = raw[i][0];
-    var lateMin = typeof late === 'number' ? Math.round(late * 1440) : (String(late).trim() ? 1 : 0);
+    var lateMin = lateMinutes_(raw[i][0], r[L_LATE - 1], r[L_IN - 1]);
     if (!byName[name]) { byName[name] = {}; order.push(name); }
     var rec = byName[name][d] || (byName[name][d] = { in: '', out: '', lateMin: 0 });
     if (r[L_IN - 1]) rec.in = rec.in || r[L_IN - 1];
@@ -738,6 +737,24 @@ function monthLog_(y, m) {
     if (lateMin > rec.lateMin) rec.lateMin = lateMin;
   }
   return { byName: byName, order: order };
+}
+
+/**
+ * Минуты опоздания из ячейки «Кешігу». Google отдаёт ячейку с форматом длительности как дату,
+ * поэтому сначала читаем то, что видно («5 сағ 29 мин»), потом число, и только потом
+ * считаем по времени прихода и настройкам.
+ */
+function lateMinutes_(raw, shown, inTime) {
+  shown = String(shown || '').trim();
+  if (!shown && raw === '') return 0;
+  var h = shown.match(/(\d+)\s*сағ/), mm = shown.match(/(\d+)\s*мин/);
+  if (h || mm) return (h ? Number(h[1]) * 60 : 0) + (mm ? Number(mm[1]) : 0);
+  if (typeof raw === 'number') return Math.round(raw * 1440);
+  var hm = shown.match(/^(\d+):(\d{2})/);
+  if (hm) return Number(hm[1]) * 60 + Number(hm[2]);
+  if (/^\d+$/.test(shown)) return Number(shown);
+  if (inTime) { var cfg = settings_(); var d = toMin_(inTime) - cfg.start; return d > cfg.tolerance ? d : 0; }
+  return 0;
 }
 
 /** Одна строка листа месяца: значения, цвета, заметки и итоги. */
