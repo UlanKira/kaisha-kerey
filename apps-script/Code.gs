@@ -686,7 +686,7 @@ var MONTH_SHEET_KZ = false; // true → лист называется «2026.Ж�
 var MONTHS_KZ = ['Қаңтар', 'Ақпан', 'Наурыз', 'Сәуір', 'Мамыр', 'Маусым', 'Шілде', 'Тамыз', 'Қыркүйек', 'Қазан', 'Қараша', 'Желтоқсан'];
 var WD_KZ = ['Жс', 'Дс', 'Сс', 'Ср', 'Бс', 'Жм', 'Сб']; // 0 = жексенбі
 var C_WHITE = '#ffffff', C_RED = '#ff0000', C_PURPLE = '#ff00ff', C_OFF = '#d9d9d9', C_HEAD = '#f3f3f3';
-var MONTH_SUM_HEADERS = ['Жұмыс күндері', 'Уақытында', 'Кешікті', 'Үстеме', 'Келмеді', 'Кешігу барлығы'];
+var MONTH_SUM_HEADERS = ['Жұмыс күндері', 'Уақытында', 'Кешікті', 'Үстеме', 'Келмеді', 'Кешігу барлығы', 'Үстеме барлығы'];
 var DAILY_HANDLER = 'dailyMonthJob';
 
 function monthSheetName_(y, m) {
@@ -744,7 +744,7 @@ function monthLog_(y, m) {
 function monthRow_(name, recs, y, m, cfg, now) {
   var days = daysInMonth_(y, m);
   var vals = [name], bgs = [C_WHITE], notes = [''];
-  var s = { worked: 0, onTime: 0, late: 0, overtime: 0, absent: 0, lateMin: 0 };
+  var s = { worked: 0, onTime: 0, late: 0, overtime: 0, absent: 0, lateMin: 0, otMin: 0 };
   var isCur = now.y === y && now.m === m;
   var isPastMonth = y < now.y || (y === now.y && m < now.m);
   for (var d = 1; d <= days; d++) {
@@ -752,13 +752,14 @@ function monthRow_(name, recs, y, m, cfg, now) {
     var off = cfg.daysOff.indexOf(weekday_(y, m, d)) >= 0;
     var past = isPastMonth || (isCur && (d < now.d || (d === now.d && now.min >= cfg.end)));
     if (rec && (rec.in || rec.out)) {
-      var ot = rec.out && toMin_(rec.out) - cfg.end >= cfg.overtime;
+      var otMin = rec.out ? toMin_(rec.out) - cfg.end : 0;
+      var ot = rec.out && otMin >= cfg.overtime;
       s.worked++;
       if (rec.lateMin > 0) { s.late++; s.lateMin += rec.lateMin; } else s.onTime++;
-      if (ot) s.overtime++;
+      if (ot) { s.overtime++; s.otMin += otMin; }
       vals.push('✅');
       bgs.push(rec.lateMin > 0 ? C_RED : ot ? C_PURPLE : C_WHITE);
-      notes.push((rec.in || '?') + ' – ' + (rec.out || '?') + (rec.lateMin > 0 ? '\nКешікті: ' + fmtMin_(rec.lateMin) : '') + (ot ? '\nҮстеме жұмыс' : ''));
+      notes.push((rec.in || '?') + ' – ' + (rec.out || '?') + (rec.lateMin > 0 ? '\nКешікті: ' + fmtMin_(rec.lateMin) : '') + (ot ? '\nҮстеме: ' + fmtMin_(otMin) : ''));
     } else if (off) {
       vals.push(''); bgs.push(C_OFF); notes.push('');
     } else if (past) {
@@ -768,7 +769,7 @@ function monthRow_(name, recs, y, m, cfg, now) {
       vals.push(''); bgs.push(C_WHITE); notes.push('');
     }
   }
-  vals.push(s.worked, s.onTime, s.late, s.overtime, s.absent, s.lateMin ? s.lateMin / 1440 : '');
+  vals.push(s.worked, s.onTime, s.late, s.overtime, s.absent, s.lateMin ? s.lateMin / 1440 : '', s.otMin ? s.otMin / 1440 : '');
   for (var k = 0; k < MONTH_SUM_HEADERS.length; k++) { bgs.push(C_HEAD); notes.push(''); }
   return { vals: vals, bgs: bgs, notes: notes, sum: s, name: name };
 }
@@ -827,7 +828,7 @@ function buildMonth_(y, m) {
       .setNotes(rows.map(function (r) { return r.notes; }))
       .setHorizontalAlignment('center').setVerticalAlignment('middle');
     sh.getRange(3, 1, rows.length, 1).setHorizontalAlignment('left').setFontWeight('bold');
-    sh.getRange(3, width, rows.length, 1).setNumberFormat(DUR_FORMAT);
+    sh.getRange(3, width - 1, rows.length, 2).setNumberFormat(DUR_FORMAT);
     sh.getRange(3, width - MONTH_SUM_HEADERS.length + 1, rows.length, MONTH_SUM_HEADERS.length).setFontWeight('bold');
   }
   sh.getRange(1, 1, 2 + rows.length, width).setBorder(true, true, true, true, true, true, '#bdbdbd', SpreadsheetApp.BorderStyle.SOLID);
@@ -867,7 +868,7 @@ function monthReport_(b) {
     var s = r.sum;
     return '👤 ' + r.name + ' — ' + s.worked + ' күн жұмыс істеді\n' +
       '   ✅ уақытында: ' + s.onTime + '   🟥 кешікті: ' + s.late + (s.lateMin ? ' (' + fmtMin_(s.lateMin) + ')' : '') +
-      '\n   🟪 үстеме: ' + s.overtime + '   ❌ келмеді: ' + s.absent;
+      '\n   🟪 үстеме: ' + s.overtime + (s.otMin ? ' (' + fmtMin_(s.otMin) + ')' : '') + '   ❌ келмеді: ' + s.absent;
   });
   return '📊 ' + MONTHS_KZ[b.m - 1] + ' ' + b.y + ' — айлық есеп\n(«' + b.sheet + '» парағы)\n\n' +
     (lines.length ? lines.join('\n\n') : 'Қызметкерлер жоқ.');
